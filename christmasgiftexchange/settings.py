@@ -29,6 +29,10 @@ ALLOWED_HOSTS = []
 
 PROJECT_APPS = [
     'accounts',
+    'wishlists',
+    'inventory',
+    'gifts',
+    'api'
 ]
 # Application definition
 
