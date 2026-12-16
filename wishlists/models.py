@@ -16,6 +16,9 @@ class Wishlist(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return f"{self.user.username}'s Wishlist"
+
 class WishlistItem(models.Model):
     product_name = models.CharField(
         max_length=100,
@@ -41,3 +44,7 @@ class WishlistItem(models.Model):
             )
         ]
         ordering = ('-created_at',)
+
+
+    def __str__(self):
+        return f"{self.product_name}"

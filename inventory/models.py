@@ -33,6 +33,9 @@ class InventoryItem(models.Model):
         related_name='inventory_items'
     )
 
+    def __str__(self):
+        return self.title
+
     class Meta:
         constraints = [
             models.CheckConstraint(

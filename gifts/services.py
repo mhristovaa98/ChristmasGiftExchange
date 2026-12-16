@@ -5,13 +5,14 @@ from django.utils import timezone
 from accounts.models import CustomUser
 from gifts.models import Gift, GiftStatusChoices
 from inventory.models import InventoryItem
+from wishlists.models import WishlistItem
 
 
-def validate_gift_owner(giver, item):
-    send_item = item.owner != giver
+def validate_item_owner(user, item):
+    send_item = item.owner != user
 
     if send_item:
-        raise ValidationError('You cannot gift an item that you do not own.')
+        raise ValidationError('You do not own this item.')
 
 def validate_wish_owner(recipient, wish_item):
     is_wrong_owner = wish_item.wishlist.user != recipient
@@ -31,6 +32,26 @@ def validate_item_availability(item):
     if is_unavailable:
         raise ValidationError('The item is not available.')
 
+def validate_item_deletion(item):
+    has_active_gifts = item.gifts.filter(
+        status__in=[
+        GiftStatusChoices.RESERVED,
+        GiftStatusChoices.SENT,
+        GiftStatusChoices.RECEIVED, ]
+    ).exists()
+
+    if has_active_gifts:
+        raise ValidationError('This item cannot be deleted.')
+
+def delete_item(user, item):
+    with transaction.atomic():
+        item = InventoryItem.objects.select_for_update().get(pk=item.pk)
+
+        validate_item_owner(user, item)
+        validate_item_deletion(item)
+
+        item.delete()
+
 def validate_giver_recipient(giver, recipient):
     is_same_user = recipient == giver
     if is_same_user:
@@ -38,28 +59,28 @@ def validate_giver_recipient(giver, recipient):
 
 
 def validate_recipient_gift_limit(recipient, christmas_year):
-    has_active_gift = Gift.objects.filter(recipient=recipient,
-                                     christmas_year=christmas_year,
-                                     status__in=[
-                                            GiftStatusChoices.RESERVED,
-                                            GiftStatusChoices.SENT,
-                                            GiftStatusChoices.RECEIVED,]
-                                     ).exists()
+    has_active_gift = Gift.objects.filter(
+        recipient=recipient,
+        christmas_year=christmas_year,
+        status__in=[
+            GiftStatusChoices.RESERVED,
+            GiftStatusChoices.SENT,
+            GiftStatusChoices.RECEIVED,]
+    ).exists()
 
     if has_active_gift:
         raise ValidationError('This recipient already has an active gift for this Christmas year.')
 
 
 def reserve_gift(giver, item, recipient, wish_item, christmas_year):
-    validate_gift_owner(giver, item)
-    validate_wish_owner(recipient, wish_item)
-    validate_item_and_wish(item, wish_item)
     validate_giver_recipient(giver, recipient)
 
     with transaction.atomic():
         item = InventoryItem.objects.select_for_update().get(pk=item.pk)
+        wish_item = WishlistItem.objects.select_for_update().get(pk=wish_item.pk)
 
-        validate_gift_owner(giver, item)
+        validate_item_owner(giver, item)
+        validate_wish_owner(recipient, wish_item)
         validate_item_and_wish(item, wish_item)
 
         recipient = CustomUser.objects.select_for_update().get(pk=recipient.pk)
@@ -69,7 +90,7 @@ def reserve_gift(giver, item, recipient, wish_item, christmas_year):
         item.available_quantity -= 1
         item.save(update_fields=['available_quantity'])
 
-        gift= Gift.objects.create(
+        gift = Gift.objects.create(
             recipient=recipient,
             christmas_year=christmas_year,
             wish_item=wish_item,
