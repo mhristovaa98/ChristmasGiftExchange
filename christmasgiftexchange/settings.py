@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 
+from celery.schedules import crontab
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -32,7 +34,8 @@ PROJECT_APPS = [
     'wishlists',
     'inventory',
     'gifts',
-    'api'
+    'api',
+    'django_celery_beat',
 ]
 # Application definition
 
@@ -131,5 +134,18 @@ STATIC_URL = 'static/'
 MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+    },
+}
+
+CELERY_BROKER_URL = 'redis://localhost:6379/0'
+CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'Europe/Sofia'
+CELERY_BEAT_SCHEDULE = {
+    'cancel-expired-reserved-gifts-daily': {
+        'task': 'gifts.tasks.cancel_expired_reserved_gifts',
+        'schedule': crontab(hour=0, minute=5),
     },
 }

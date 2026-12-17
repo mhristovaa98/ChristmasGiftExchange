@@ -22,3 +22,4 @@ class InventoryItemSerializer(serializers.ModelSerializer):
             'owner',
             'owner_username',
         )
+
